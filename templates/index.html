@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AI Resume Matcher</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="brand">
+            <div class="logo">AI</div>
+            <div>
+                <h1>Resume Matcher</h1>
+                <p>AI-Powered Recruitment Assistant</p>
+            </div>
+        </div>
+
+        <span class="status">● NLP Enabled</span>
+    </header>
+
+    <main class="container">
+
+        <!-- Hero section -->
+        <section class="hero">
+            <span class="tag">SMART RECRUITMENT</span>
+
+            <h2>
+                Find the right talent<br>
+                with <span>AI-powered matching.</span>
+            </h2>
+
+            <p>
+                Analyze resumes, identify relevant skills, and compare
+                candidates against your job requirements.
+            </p>
+        </section>
+
+        <!-- Resume analysis form -->
+        <form action="/" method="POST" enctype="multipart/form-data">
+
+            <!-- Job description -->
+            <section class="card">
+                <div class="section-heading">
+                    <div class="number">01</div>
+
+                    <div>
+                        <h3>Job Description</h3>
+                        <p>Enter the position and its requirements.</p>
+                    </div>
+                </div>
+
+                <label for="job_title">Job Title</label>
+
+                <input
+                    type="text"
+                    id="job_title"
+                    name="job_title"
+                    value="{{ job_title or '' }}"
+                    placeholder="e.g. Python Developer"
+                    required
+                >
+
+                <label for="job_description">Job Requirements</label>
+
+                <textarea
+                    id="job_description"
+                    name="job_description"
+                    rows="7"
+                    placeholder="Enter the required skills, qualifications, and job responsibilities..."
+                    required
+                >{{ job_description or '' }}</textarea>
+            </section>
+
+            <!-- Resume upload -->
+            <section class="card">
+                <div class="section-heading">
+                    <div class="number">02</div>
+
+                    <div>
+                        <h3>Upload Resumes</h3>
+                        <p>Select PDF resumes to compare with the job.</p>
+                    </div>
+                </div>
+
+                <label class="upload-area" for="resumes">
+                    <span class="upload-icon">↑</span>
+
+                    <strong>Choose resume files</strong>
+
+                    <span>PDF format · Multiple files supported</span>
+
+                    <input
+                        type="file"
+                        id="resumes"
+                        name="resumes"
+                        accept=".pdf,application/pdf"
+                        multiple
+                        required
+                    >
+                </label>
+
+                <p id="file-count" class="file-count">
+                    No files selected
+                </p>
+            </section>
+
+            <button type="submit" class="analyze-button">
+                Analyze Resumes <span>→</span>
+            </button>
+
+            <p class="footer-note">
+                Results are decision-support indicators. Review resumes
+                manually before making hiring decisions.
+            </p>
+
+        </form>
+
+        <!-- Error message -->
+        {% if error %}
+        <section class="alert">
+            <strong>Analysis Message</strong>
+            <p>{{ error }}</p>
+        </section>
+        {% endif %}
+
+
+        <!-- Dashboard and candidate results -->
+        {% if results %}
+
+        <section class="results-section">
+
+            <!-- Results heading -->
+            <div class="results-heading">
+                <div>
+                    <span class="tag">ANALYSIS COMPLETE</span>
+
+                    <h2>Recruitment Dashboard</h2>
+
+                    <p>
+                        Job: {{ job_title }}
+                    </p>
+                </div>
+
+                <a
+                    href="{{ url_for('download_csv') }}"
+                    class="download-button"
+                >
+                    Download CSV ↓
+                </a>
+            </div>
+
+
+            <!-- Dashboard statistics -->
+            <div class="dashboard-grid">
+
+                <div class="stat-card">
+                    <span>Total Candidates</span>
+
+                    <h2>{{ dashboard.total }}</h2>
+
+                    <p>Resumes analyzed</p>
+                </div>
+
+                <div class="stat-card">
+                    <span>Average Similarity</span>
+
+                    <h2>{{ dashboard.average }}%</h2>
+
+                    <p>Across all candidates</p>
+                </div>
+
+                <div class="stat-card">
+                    <span>Scores Above 70%</span>
+
+                    <h2>{{ dashboard.high_matches }}</h2>
+
+                    <p>High-similarity candidates</p>
+                </div>
+
+            </div>
+
+
+            <!-- Skill analytics -->
+            <section class="card analytics-card">
+
+                <h3>Most Frequently Matched Skills</h3>
+
+                <p class="muted">
+                    Number of resumes containing each job-required skill.
+                </p>
+
+                {% if dashboard.top_skills %}
+
+                    {% for skill, count in dashboard.top_skills %}
+
+                    <div class="skill-stat">
+
+                        <div class="skill-stat-label">
+                            <span>{{ skill }}</span>
+
+                            <strong>
+                                {{ count }} / {{ dashboard.total }}
+                            </strong>
+                        </div>
+
+                        <div class="progress-track">
+
+                            <div
+                                class="progress-fill"
+                                style="width: {{ (count / dashboard.total * 100)|round(1) }}%;"
+                            ></div>
+
+                        </div>
+
+                    </div>
+
+                    {% endfor %}
+
+                {% else %}
+
+                    <p class="muted">
+                        No matching skills detected yet.
+                    </p>
+
+                {% endif %}
+
+            </section>
+
+
+            <!-- Ranked candidates -->
+            <h2 class="candidate-results-title">
+                Ranked Candidates
+            </h2>
+
+            {% for result in results %}
+
+            <article class="result-card">
+
+                <!-- Candidate information -->
+                <div class="candidate-top">
+
+                    <div class="candidate-icon">
+                        {{ loop.index }}
+                    </div>
+
+                    <div class="candidate-info">
+                        <h3>{{ result.filename }}</h3>
+
+                        <p>Resume text similarity</p>
+                    </div>
+
+                    <div class="score">
+                        <strong>{{ result.score }}%</strong>
+
+                        <span>Similarity</span>
+                    </div>
+
+                </div>
+
+
+                <!-- Similarity progress bar -->
+                <div class="progress-track">
+
+                    <div
+                        class="progress-fill"
+                        style="width: {{ result.score }}%;"
+                    ></div>
+
+                </div>
+
+
+                <!-- Matched and missing skills -->
+                <div class="skills-grid">
+
+                    <div class="skill-group">
+
+                        <h4>✓ Matched Skills</h4>
+
+                        {% if result.matched_skills %}
+
+                            <div class="chips">
+
+                                {% for skill in result.matched_skills %}
+
+                                <span class="chip matched">
+                                    {{ skill }}
+                                </span>
+
+                                {% endfor %}
+
+                            </div>
+
+                        {% else %}
+
+                            <p class="muted">
+                                No matching skills detected.
+                            </p>
+
+                        {% endif %}
+
+                    </div>
+
+
+                    <div class="skill-group">
+
+                        <h4>+ Missing Skills</h4>
+
+                        {% if result.missing_skills %}
+
+                            <div class="chips">
+
+                                {% for skill in result.missing_skills %}
+
+                                <span class="chip missing">
+                                    {{ skill }}
+                                </span>
+
+                                {% endfor %}
+
+                            </div>
+
+                        {% else %}
+
+                            <p class="muted">
+                                No supported job skills missing.
+                            </p>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+
+                <!-- All detected skills -->
+                <div class="all-skills">
+
+                    <strong>Skills detected in resume:</strong>
+
+                    {% if result.resume_skills %}
+
+                        {{ result.resume_skills | join(', ') }}
+
+                    {% else %}
+
+                        None from the supported skill list
+
+                    {% endif %}
+
+                </div>
+
+            </article>
+
+            {% endfor %}
+
+
+            <p class="footer-note">
+                Similarity scores support candidate review and do not
+                determine a candidate's suitability on their own.
+            </p>
+
+        </section>
+
+        {% endif %}
+
+    </main>
+
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        AI Resume Screening and Job Matching System · Academic Project
+    </footer>
+
+
+    <!-- File selection information -->
+    <script>
+        const fileInput = document.getElementById("resumes");
+        const fileCount = document.getElementById("file-count");
+
+        fileInput.addEventListener("change", function () {
+
+            const files = Array.from(this.files);
+            const count = files.length;
+
+            const invalidFile = files.some(
+                file => !file.name.toLowerCase().endsWith(".pdf")
+            );
+
+            if (invalidFile) {
+                fileCount.textContent =
+                    "Please select PDF files only.";
+                return;
+            }
+
+            fileCount.textContent = count
+                ? count + " PDF file(s) selected"
+                : "No files selected";
+
+        });
+    </script>
+
+</body>
+</html>
